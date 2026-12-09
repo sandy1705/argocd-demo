@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-site
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: harbor-site
+  template:
+    metadata:
+      labels:
+        app: harbor-site
+    spec:
+      containers:
+        - name: web
+          image: YOUR_DOCKERHUB_USER/harbor-site:v1
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /whoami
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

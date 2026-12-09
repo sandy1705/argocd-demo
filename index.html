@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor: which container served you?</title>
+<style>
+:root{--bg:#0f3d44;--ink:#efe9d6;--mute:#9fb8b6;--line:#2c5c63;--sig:#f2b705;--panel:#14484f;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#efe9d6;--ink:#10343a;--mute:#4d6b6e;--line:#c9c2a8;--sig:#b5452b;--panel:#e5dec6;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem 2rem}
+h1{font:800 clamp(2.4rem,9vw,4.2rem)/.98 "Arial Narrow","Helvetica Neue",Arial,sans-serif;letter-spacing:-.02em;margin:0 0 1rem}
+p{max-width:60ch;margin:0 0 1rem;color:var(--mute)}
+.who{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:1.25rem;margin:2rem 0 1rem}
+.who small{color:var(--mute);font-family:system-ui,sans-serif;font-size:.85rem}
+#pod{display:block;font:700 clamp(1.1rem,4.5vw,1.7rem)/1.3 ui-monospace,Consolas,monospace;word-break:break-all;margin-top:.25rem}
+button{font:600 1rem system-ui,sans-serif;background:var(--sig);color:#14120a;border:0;border-radius:3px;padding:.7rem 1.1rem;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#yard{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.5rem 0;min-height:4.2rem}
+.box{width:7.2rem;padding:.55rem .6rem;border-radius:2px;color:#10120e;font:600 .72rem/1.25 ui-monospace,Consolas,monospace;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25);word-break:break-all}
+.box b{display:block;font:800 1.5rem/1.1 system-ui,sans-serif}
+.hint{font:.9rem system-ui,sans-serif}
+footer{border-top:1px solid var(--line);margin-top:2.5rem;padding-top:1rem;font:.85rem system-ui,sans-serif;color:var(--mute);display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Every refresh lands on a container.</h1>
+  <p>This page is served by nginx inside a pod. Behind one Service address, Kubernetes spreads requests across the replicas, and each replica reports its own pod name.</p>
+
+  <section class="who" aria-live="polite">
+    <small>This request was served by</small>
+    <span id="pod">checking…</span>
+  </section>
+
+  <button id="ask" type="button">Send 12 requests</button>
+  <div id="yard" aria-label="Pods that answered"></div>
+  <p class="hint" id="hint">Each block is one pod. The number shows how many of the 12 requests it answered.</p>
+
+  <footer>
+    <span>Release <strong id="ver">v1</strong></span>
+    <span>Deployed by Argo CD from Git</span>
+  </footer>
+</main>
+<script>
+var colors=["#f2b705","#e07a3f","#7fc4b8","#c9a0dc","#9ccc65","#ef8a8a"];
+var seen={}, yard=document.getElementById("yard");
+function who(){return fetch("/whoami",{cache:"no-store"}).then(function(r){return r.text()});}
+function colorFor(n){if(!(n in seen))seen[n]=colors[Object.keys(seen).length%colors.length];return seen[n];}
+who().then(function(n){document.getElementById("pod").textContent=n;})
+ .catch(function(){document.getElementById("pod").textContent="no answer from /whoami";});
+document.getElementById("ask").addEventListener("click",function(){
+  var jobs=[];for(var i=0;i<12;i++)jobs.push(who());
+  Promise.all(jobs).then(function(names){
+    var tally={};names.forEach(function(n){tally[n]=(tally[n]||0)+1;});
+    yard.textContent="";
+    Object.keys(tally).sort().forEach(function(n){
+      var d=document.createElement("div");d.className="box";d.style.background=colorFor(n);
+      var b=document.createElement("b");b.textContent=tally[n];
+      d.appendChild(b);d.appendChild(document.createTextNode(n));yard.appendChild(d);
+    });
+    document.getElementById("hint").textContent=Object.keys(tally).length+" pod(s) answered. Scale replicas in Git to see more blocks.";
+  }).catch(function(){document.getElementById("hint").textContent="Requests failed. Check that the pods are running.";});
+});
+</script>
+</body>
+</html>
